@@ -1,0 +1,72 @@
+<div class="page-container">
+  <app-page-header 
+    title="Service Orders" 
+    buttonText="+ NEW ORDER" 
+    buttonLink="/service-orders/new">
+  </app-page-header>
+
+  <div class="card mb-24">
+    <div class="card-body">
+      <div class="filter-bar">
+        <label class="form-label" style="display:inline-block; margin-right: 12px; margin-bottom: 0;">Filter Status:</label>
+        <select class="form-control" style="width: 200px; display: inline-block;" [formControl]="statusControl">
+          <option value="">ALL STATUSES</option>
+          <option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <app-loading-spinner *ngIf="isLoading"></app-loading-spinner>
+
+  <div class="card" *ngIf="!isLoading && ordersPage && ordersPage.content.length > 0">
+    <div class="table-wrapper">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Order #</th>
+            <th>Vehicle</th>
+            <th>Customer</th>
+            <th>Date</th>
+            <th>Total (₹)</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let order of ordersPage.content">
+            <td>#{{ order.id }}</td>
+            <td>{{ order.vehicleSummary }}</td>
+            <td>{{ order.customerName }}</td>
+            <td>{{ order.orderDate }}</td>
+            <td>{{ order.totalAmount | currency:'INR':'symbol-narrow':'1.0-2' }}</td>
+            <td><app-status-badge [status]="order.status"></app-status-badge></td>
+            <td class="actions">
+              <a [routerLink]="['/service-orders', order.id]" class="btn-ghost action-btn" title="View">V</a>
+              <a *ngIf="order.status === 'PENDING'" [routerLink]="['/service-orders', order.id, 'edit']" class="btn-ghost action-btn text-amber" title="Edit">E</a>
+              <button *ngIf="order.status === 'PENDING'" (click)="confirmDelete(order)" class="btn-ghost action-btn text-red" title="Delete">X</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    
+    <div class="pagination">
+      <button [disabled]="currentPage === 0" (click)="prevPage()">&lt; PREV</button>
+      <span class="page-info">PAGE {{ currentPage + 1 }} OF {{ ordersPage.totalPages || 1 }}</span>
+      <button [disabled]="isLastPage" (click)="nextPage()">NEXT &gt;</button>
+    </div>
+  </div>
+
+  <app-empty-state 
+    *ngIf="!isLoading && (!ordersPage || ordersPage.content.length === 0)"
+    message="No service orders found.">
+  </app-empty-state>
+</div>
+
+<app-confirm-dialog
+  [isOpen]="showConfirmDialog"
+  title="Delete Order"
+  message="Are you sure you want to delete this order? This action cannot be undone."
+  (confirmed)="handleDeleteConfirmed($event)">
+</app-confirm-dialog>

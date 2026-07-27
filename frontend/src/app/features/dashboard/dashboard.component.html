@@ -1,0 +1,69 @@
+<div class="page-container">
+  <app-page-header title="Dashboard"></app-page-header>
+
+  <app-loading-spinner *ngIf="isLoading"></app-loading-spinner>
+
+  <ng-container *ngIf="!isLoading && summary">
+    <!-- Top 4 Stats -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Customers</div>
+        <div class="stat-value">{{ summary.totalCustomers }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Vehicles</div>
+        <div class="stat-value">{{ summary.totalVehicles }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Today's Orders</div>
+        <div class="stat-value">{{ summary.todaysOrders }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Monthly Revenue</div>
+        <div class="stat-value">{{ summary.monthlyRevenue | currency:'INR':'symbol-narrow':'1.0-0' }}</div>
+      </div>
+    </div>
+
+    <!-- 2 Column Layout -->
+    <div class="dashboard-columns">
+      
+      <!-- Left: Orders by Status -->
+      <div class="card status-card">
+        <div class="card-header">Orders by Status</div>
+        <div class="card-body">
+          <div class="status-list">
+            <div class="status-item" *ngFor="let item of statusCounts">
+              <app-status-badge [status]="item.status"></app-status-badge>
+              <span class="status-count">{{ item.count }}</span>
+            </div>
+            <div *ngIf="statusCounts.length === 0" class="empty-text">
+              No active orders.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Recent Orders -->
+      <div class="card recent-orders-card">
+        <div class="card-header">Recent Orders</div>
+        <div class="card-body p-0">
+          <div class="recent-order-list">
+            <a *ngFor="let order of summary.recentOrders" 
+               [routerLink]="['/service-orders', order.id]" 
+               class="recent-order-item">
+              <div class="order-id">#{{ order.id }}</div>
+              <div class="order-details">
+                <div class="order-vehicle">{{ order.vehicleSummary }}</div>
+                <app-status-badge [status]="order.status"></app-status-badge>
+              </div>
+            </a>
+            <div *ngIf="summary.recentOrders.length === 0" class="empty-state p-4">
+              <div class="empty-message">No recent orders.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+    </div>
+  </ng-container>
+</div>

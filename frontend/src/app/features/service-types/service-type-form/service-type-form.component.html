@@ -1,0 +1,43 @@
+<div class="page-container">
+  <app-page-header [title]="isEditMode ? 'Edit Service Type' : 'New Service Type'"></app-page-header>
+
+  <app-loading-spinner *ngIf="isLoading"></app-loading-spinner>
+
+  <div class="card form-card" *ngIf="!isLoading">
+    <div class="card-body">
+      <form [formGroup]="form" (ngSubmit)="onSubmit()">
+        <div class="form-group">
+          <label class="form-label">Service Name *</label>
+          <input type="text" class="form-control" formControlName="name" [class.is-invalid]="isInvalid('name')">
+          <div class="form-error" *ngIf="isInvalid('name')">Name is required</div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group half">
+            <label class="form-label">Base Price (₹) *</label>
+            <input type="number" class="form-control" formControlName="basePrice" [class.is-invalid]="isInvalid('basePrice')">
+            <div class="form-error" *ngIf="isInvalid('basePrice')">Valid base price is required</div>
+          </div>
+          
+          <div class="form-group half">
+            <label class="form-label">Estimated Hours *</label>
+            <input type="number" step="0.5" class="form-control" formControlName="estimatedHours" [class.is-invalid]="isInvalid('estimatedHours')">
+            <div class="form-error" *ngIf="isInvalid('estimatedHours')">Valid hours is required</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea class="form-control" rows="3" formControlName="description"></textarea>
+        </div>
+
+        <div class="form-actions">
+          <a routerLink="/service-types" class="btn btn-ghost">Cancel</a>
+          <button type="submit" class="btn btn-primary" [disabled]="isSubmitting">
+            {{ isSubmitting ? 'SAVING...' : 'SAVE SERVICE' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

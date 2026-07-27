@@ -1,0 +1,27 @@
+<div class="app-layout">
+  <aside class="sidebar" [class.open]="isSidebarOpen">
+    <div class="sidebar-header">
+      <h1 class="logo">VEHICLE<br>SERVICE<br>v1.0</h1>
+      <div class="pixel-border"></div>
+    </div>
+    
+    <nav class="sidebar-nav">
+      <a routerLink="/dashboard" routerLinkActive="active" (click)="isSidebarOpen = false">▸ DASHBOARD</a>
+      <a routerLink="/customers" routerLinkActive="active" (click)="isSidebarOpen = false">▸ CUSTOMERS</a>
+      <a routerLink="/vehicles" routerLinkActive="active" (click)="isSidebarOpen = false">▸ VEHICLES</a>
+      <a routerLink="/service-types" routerLinkActive="active" (click)="isSidebarOpen = false">▸ SERVICES</a>
+      <a routerLink="/service-orders" routerLinkActive="active" (click)="isSidebarOpen = false">▸ ORDERS</a>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="mobile-header d-md-none">
+      <button class="btn btn-ghost" (click)="toggleSidebar()">☰ MENU</button>
+      <h1 class="mobile-title">VSC v1.0</h1>
+    </div>
+    
+    <router-outlet></router-outlet>
+  </main>
+</div>
+
+<app-toast-container></app-toast-container>

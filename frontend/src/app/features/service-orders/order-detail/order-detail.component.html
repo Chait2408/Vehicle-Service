@@ -1,0 +1,113 @@
+<div class="page-container">
+  <app-page-header title="Order Details"></app-page-header>
+
+  <app-loading-spinner *ngIf="isLoading"></app-loading-spinner>
+
+  <ng-container *ngIf="!isLoading && order">
+    
+    <!-- Action buttons -->
+    <div class="header-actions">
+      <a *ngIf="order.status === 'PENDING'" [routerLink]="['/service-orders', order.id, 'edit']" class="btn btn-secondary">EDIT ORDER</a>
+      <button *ngIf="order.status === 'PENDING'" class="btn btn-danger" (click)="confirmDelete()">DELETE</button>
+      
+      <!-- Status transitions -->
+      <ng-container *ngIf="order.status === 'PENDING'">
+        <button class="btn btn-primary ml-auto" (click)="confirmStatusUpdate('IN_PROGRESS')">▸ START WORK</button>
+        <button class="btn btn-ghost text-red" (click)="confirmStatusUpdate('CANCELLED')">✕ CANCEL</button>
+      </ng-container>
+      
+      <ng-container *ngIf="order.status === 'IN_PROGRESS'">
+        <button class="btn btn-primary ml-auto" (click)="confirmStatusUpdate('COMPLETED')">✓ MARK COMPLETE</button>
+        <button class="btn btn-ghost text-red" (click)="confirmStatusUpdate('CANCELLED')">✕ CANCEL</button>
+      </ng-container>
+
+      <ng-container *ngIf="order.status === 'COMPLETED'">
+        <button class="btn btn-primary ml-auto" (click)="confirmStatusUpdate('DELIVERED')">✓ DELIVER</button>
+        <button class="btn btn-ghost text-red" (click)="confirmStatusUpdate('CANCELLED')">✕ CANCEL</button>
+      </ng-container>
+      
+    </div>
+
+    <!-- Order Info Card -->
+    <div class="card mb-24">
+      <div class="card-header d-flex justify-between align-center">
+        <span>Order #{{ order.id }}</span>
+        <app-status-badge [status]="order.status"></app-status-badge>
+      </div>
+      <div class="card-body">
+        <div class="info-grid">
+          <div class="info-group">
+            <div class="info-label">Vehicle</div>
+            <div class="info-value">
+              <a [routerLink]="['/vehicles']">{{ order.vehicleSummary }}</a>
+            </div>
+          </div>
+          <div class="info-group">
+            <div class="info-label">Customer</div>
+            <div class="info-value">
+              <a [routerLink]="['/customers']">{{ order.customerName }}</a>
+            </div>
+          </div>
+          <div class="info-group">
+            <div class="info-label">Order Date</div>
+            <div class="info-value">{{ order.orderDate }}</div>
+          </div>
+          <div class="info-group" *ngIf="order.notes">
+            <div class="info-label">Notes</div>
+            <div class="info-value notes-text">{{ order.notes }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Items Table -->
+    <div class="card">
+      <div class="card-header">Service Items</div>
+      <div class="card-body p-0">
+        <div class="table-wrapper">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Service Name</th>
+                <th>Notes</th>
+                <th class="text-right">Qty</th>
+                <th class="text-right">Unit Price</th>
+                <th class="text-right">Line Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of order.items">
+                <td>{{ item.serviceTypeName }}</td>
+                <td class="notes-col">{{ item.notes || '-' }}</td>
+                <td class="text-right">{{ item.quantity }}</td>
+                <td class="text-right">{{ item.unitPrice | currency:'INR':'symbol-narrow':'1.0-2' }}</td>
+                <td class="text-right text-accent">{{ item.lineTotal | currency:'INR':'symbol-narrow':'1.0-2' }}</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="4" class="text-right total-label">GRAND TOTAL</td>
+                <td class="text-right total-amount">{{ order.totalAmount | currency:'INR':'symbol-narrow':'1.0-2' }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </ng-container>
+</div>
+
+<app-confirm-dialog
+  [isOpen]="showConfirmDialog"
+  title="Delete Order"
+  message="Are you sure you want to delete this order? This action cannot be undone."
+  (confirmed)="handleDeleteConfirmed($event)">
+</app-confirm-dialog>
+
+<app-confirm-dialog
+  [isOpen]="showStatusDialog"
+  title="Update Status"
+  [message]="'Change order status to ' + statusToUpdate + '?'"
+  (confirmed)="handleStatusConfirmed($event)">
+</app-confirm-dialog>

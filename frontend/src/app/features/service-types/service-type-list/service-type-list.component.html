@@ -1,0 +1,59 @@
+<div class="page-container">
+  <div class="card mb-24">
+    <div class="card-body">INSTANCE {{ instanceId }}</div>
+  </div>
+
+  <app-page-header 
+    title="Service Catalogue" 
+    buttonText="+ NEW SERVICE" 
+    buttonLink="/service-types/new">
+  </app-page-header>
+
+  <app-loading-spinner *ngIf="isLoading"></app-loading-spinner>
+
+  <div class="card" *ngIf="!isLoading && serviceTypes.length > 0">
+    <div class="table-wrapper">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Base Price</th>
+            <th>Est. Hours</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let service of serviceTypes" [class.inactive]="!service.active">
+            <td>{{ service.name }}</td>
+            <td class="desc-col">{{ service.description || '-' }}</td>
+            <td>{{ service.basePrice | currency:'INR':'symbol-narrow':'1.0-2' }}</td>
+            <td>{{ service.estimatedHours }}h</td>
+            <td>
+              <span class="badge" [ngClass]="service.active ? 'badge-delivered' : 'badge-cancelled'">
+                {{ service.active ? 'ACTIVE' : 'INACTIVE' }}
+              </span>
+            </td>
+            <td class="actions">
+              <a [routerLink]="['/service-types', service.id, 'edit']" class="btn-ghost action-btn text-amber" title="Edit">E</a>
+              <button *ngIf="service.active" (click)="confirmDelete(service.id)" class="btn-ghost action-btn text-red" title="Deactivate">X</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <app-empty-state 
+    *ngIf="!isLoading && serviceTypes.length === 0"
+    message="No service types found.">
+  </app-empty-state>
+</div>
+
+<app-confirm-dialog
+  [isOpen]="showConfirmDialog"
+  title="Deactivate Service"
+  message="Are you sure you want to deactivate this service type? It will not be available for new orders."
+  (confirmed)="handleDeleteConfirmed($event)">
+</app-confirm-dialog>

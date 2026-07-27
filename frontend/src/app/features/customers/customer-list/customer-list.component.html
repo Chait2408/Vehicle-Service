@@ -1,0 +1,64 @@
+<div class="page-container">
+  <app-page-header 
+    title="Customers" 
+    buttonText="+ NEW CUSTOMER" 
+    buttonLink="/customers/new">
+  </app-page-header>
+
+  <div class="card mb-24">
+    <div class="card-body">
+      <div class="search-bar">
+        <input type="text" class="form-control" placeholder="Search by name, email or phone..." [formControl]="searchControl">
+      </div>
+    </div>
+  </div>
+
+  <app-loading-spinner *ngIf="isLoading"></app-loading-spinner>
+
+  <div class="card" *ngIf="!isLoading && customersPage && customersPage.content.length > 0">
+    <div class="table-wrapper">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Vehicles</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let customer of customersPage.content">
+            <td>{{ customer.firstName }} {{ customer.lastName }}</td>
+            <td>{{ customer.email }}</td>
+            <td>{{ customer.phone }}</td>
+            <td>{{ customer.vehicleCount }}</td>
+            <td class="actions">
+              <a [routerLink]="['/customers', customer.id]" class="btn-ghost action-btn" title="View">V</a>
+              <a [routerLink]="['/customers', customer.id, 'edit']" class="btn-ghost action-btn text-amber" title="Edit">E</a>
+              <button (click)="confirmDelete(customer.id)" class="btn-ghost action-btn text-red" title="Delete">X</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    
+    <div class="pagination">
+      <button [disabled]="currentPage === 0" (click)="prevPage()">&lt; PREV</button>
+      <span class="page-info">PAGE {{ currentPage + 1 }} OF {{ customersPage.totalPages || 1 }}</span>
+      <button [disabled]="isLastPage" (click)="nextPage()">NEXT &gt;</button>
+    </div>
+  </div>
+
+  <app-empty-state 
+    *ngIf="!isLoading && (!customersPage || customersPage.content.length === 0)"
+    message="No customers found.">
+  </app-empty-state>
+</div>
+
+<app-confirm-dialog
+  [isOpen]="showConfirmDialog"
+  title="Delete Customer"
+  message="Are you sure you want to delete this customer? This action cannot be undone."
+  (confirmed)="handleDeleteConfirmed($event)">
+</app-confirm-dialog>

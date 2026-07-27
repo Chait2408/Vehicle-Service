@@ -1,0 +1,53 @@
+.mb-24 {
+  margin-bottom: 24px;
+}
+
+.search-bar {
+  max-width: 400px;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.action-btn {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  line-height: 1;
+}
+
+.action-btn:hover {
+  border-color: var(--accent-green);
+  text-decoration: none;
+}
+
+.text-amber { color: var(--accent-amber); }
+.text-amber:hover { border-color: var(--accent-amber); }
+
+.text-red { color: var(--accent-red); }
+.text-red:hover { border-color: var(--accent-red); }
+
+.page-info {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  align-self: center;
+  margin: 0 16px;
+}
+
+.pagination {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-color);
+  margin-top: 0;
+}

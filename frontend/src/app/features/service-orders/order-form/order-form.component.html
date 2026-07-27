@@ -1,0 +1,99 @@
+<div class="page-container">
+  <app-page-header [title]="isEditMode ? 'Edit Order' : 'New Order'"></app-page-header>
+
+  <app-loading-spinner *ngIf="isLoading"></app-loading-spinner>
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" *ngIf="!isLoading">
+    
+    <!-- Order Details Card -->
+    <div class="card form-card mb-24">
+      <div class="card-header">Order Details</div>
+      <div class="card-body">
+        
+        <div class="form-group">
+          <label class="form-label">Vehicle *</label>
+          <select class="form-control" formControlName="vehicleId" [class.is-invalid]="isInvalid('vehicleId')">
+            <option value="">-- Select Vehicle --</option>
+            <option *ngFor="let v of vehicles" [value]="v.id">
+              {{ v.make }} {{ v.model }} ({{ v.licencePlate }}) — {{ v.customerName }}
+            </option>
+          </select>
+          <div class="form-error" *ngIf="isInvalid('vehicleId')">Vehicle is required</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Order Date *</label>
+          <input type="date" class="form-control" formControlName="orderDate" [class.is-invalid]="isInvalid('orderDate')">
+          <div class="form-error" *ngIf="isInvalid('orderDate')">Date is required</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Notes</label>
+          <textarea class="form-control" rows="2" formControlName="notes"></textarea>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Line Items Card -->
+    <div class="card form-card mb-24">
+      <div class="card-header d-flex justify-between align-center">
+        <span>Service Items</span>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="addItem()">+ ADD ITEM</button>
+      </div>
+      <div class="card-body">
+        
+        <div formArrayName="items">
+          <div *ngFor="let item of items.controls; let i=index" [formGroupName]="i" class="item-row">
+            
+            <div class="item-fields">
+              <div class="form-group">
+                <label class="form-label">Service Type *</label>
+                <select class="form-control" formControlName="serviceTypeId" (change)="onServiceTypeChange(i)">
+                  <option value="">-- Select Service --</option>
+                  <option *ngFor="let type of serviceTypes" [value]="type.id">{{ type.name }}</option>
+                </select>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group flex-1">
+                  <label class="form-label">Qty *</label>
+                  <input type="number" class="form-control" formControlName="quantity">
+                </div>
+                <div class="form-group flex-1">
+                  <label class="form-label">Unit Price (₹) *</label>
+                  <input type="number" class="form-control" formControlName="unitPrice">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Notes</label>
+                <input type="text" class="form-control" formControlName="notes" placeholder="Optional notes for this item">
+              </div>
+            </div>
+
+            <div class="item-actions">
+              <button *ngIf="items.length > 1" type="button" class="btn btn-ghost text-red" (click)="removeItem(i)">✕ REMOVE</button>
+            </div>
+            
+          </div>
+        </div>
+
+        <!-- Total Calculation -->
+        <div class="running-total">
+          <div class="total-label">Estimated Total:</div>
+          <div class="total-value">{{ runningTotal | currency:'INR':'symbol-narrow':'1.0-2' }}</div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a routerLink="/service-orders" class="btn btn-ghost">Cancel</a>
+      <button type="submit" class="btn btn-primary" [disabled]="isSubmitting || form.invalid">
+        {{ isSubmitting ? 'SAVING...' : 'SAVE ORDER' }}
+      </button>
+    </div>
+
+  </form>
+</div>
