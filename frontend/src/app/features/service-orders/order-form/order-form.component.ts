@@ -2,6 +2,7 @@ import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
 import { CommonModule, formatDate } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { ServiceOrderService } from '../../../core/services/service-order.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { ServiceTypeService } from '../../../core/services/service-type.service';
@@ -10,11 +11,12 @@ import { ServiceType } from '../../../core/models/service-type.model';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { AiAdvisorComponent } from '../../../shared/components/ai-advisor/ai-advisor.component';
 
 @Component({
   selector: 'app-order-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule, PageHeaderComponent, LoadingSpinnerComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, PageHeaderComponent, LoadingSpinnerComponent, AiAdvisorComponent],
   templateUrl: './order-form.component.html',
   styleUrls: ['./order-form.component.css']
 })
@@ -33,9 +35,24 @@ export class OrderFormComponent implements OnInit {
   orderId: number | null = null;
   isLoading = true;
   isSubmitting = false;
-  
+  loadError = false;
+
   vehicles: Vehicle[] = [];
   serviceTypes: ServiceType[] = [];
+
+  /** Currently selected vehicleId for the AI advisor */
+  get selectedVehicleId(): number | null {
+    const id = this.form.get('vehicleId')?.value;
+    return id ? +id : null;
+  }
+
+  /** Shows the owner name of the selected vehicle */
+  get selectedVehicleOwner(): string {
+    const id = this.form.get('vehicleId')?.value;
+    if (!id) return '';
+    const v = this.vehicles.find(v => v.id === +id);
+    return v ? v.customerName : '';
+  }
 
   constructor() {
     this.form = this.fb.group({
@@ -47,30 +64,42 @@ export class OrderFormComponent implements OnInit {
   }
 
   ngOnInit() {
-    // Load dropdown data first
     this.loadDropdownData();
   }
 
   loadDropdownData() {
-    this.vehicleService.getAll(0, 1000).subscribe(vPage => {
-      this.vehicles = vPage.content;
-      this.serviceTypeService.getActive().subscribe(types => {
-        this.serviceTypes = types;
-        
-        // Then handle route params
-        this.route.paramMap.subscribe(params => {
-          const id = params.get('id');
-          if (id) {
-            this.isEditMode = true;
-            this.orderId = +id;
-            this.loadOrder();
-          } else {
-            this.addItem(); // add initial item
-            this.isLoading = false;
-          }
-        });
-      });
+    this.isLoading = true;
+    this.loadError = false;
+
+    forkJoin({
+      vehiclePage: this.vehicleService.getAll(0, 1000),
+      serviceTypes: this.serviceTypeService.getActive()
+    }).subscribe({
+      next: ({ vehiclePage, serviceTypes }) => {
+        this.vehicles = vehiclePage.content;
+        this.serviceTypes = serviceTypes;
+        this.initFormFromRoute();
+      },
+      error: (err) => {
+        console.error('Failed to load form data', err);
+        this.loadError = true;
+        this.isLoading = false;
+        this.cdr.detectChanges();
+      }
     });
+  }
+
+  private initFormFromRoute() {
+    const id = this.route.snapshot.paramMap.get('id');
+    if (id) {
+      this.isEditMode = true;
+      this.orderId = +id;
+      this.loadOrder();
+    } else {
+      this.addItem();
+      this.isLoading = false;
+      this.cdr.detectChanges();
+    }
   }
 
   loadOrder() {
@@ -82,7 +111,7 @@ export class OrderFormComponent implements OnInit {
           orderDate: order.orderDate,
           notes: order.notes
         });
-        
+
         const itemsFormArray = this.form.get('items') as FormArray;
         order.items.forEach(item => {
           const matchedType = this.serviceTypes.find(t => t.name === item.serviceTypeName);
@@ -93,12 +122,15 @@ export class OrderFormComponent implements OnInit {
             notes: [item.notes || '', [Validators.maxLength(500)]]
           }));
         });
+        if (order.items.length === 0) {
+          this.addItem();
+        }
         this.isLoading = false;
         this.cdr.detectChanges();
       },
       error: () => {
+        this.notificationService.error('Failed to load order details.');
         this.router.navigate(['/service-orders']);
-        this.cdr.detectChanges();
       }
     });
   }
@@ -107,11 +139,11 @@ export class OrderFormComponent implements OnInit {
     return this.form.get('items') as FormArray;
   }
 
-  addItem() {
+  addItem(preset?: { serviceTypeId: number; unitPrice: number }) {
     this.items.push(this.fb.group({
-      serviceTypeId: ['', Validators.required],
+      serviceTypeId: [preset?.serviceTypeId ?? '', Validators.required],
       quantity: [1, [Validators.required, Validators.min(1)]],
-      unitPrice: [0, [Validators.required, Validators.min(0)]],
+      unitPrice: [preset?.unitPrice ?? 0, [Validators.required, Validators.min(0)]],
       notes: ['', [Validators.maxLength(500)]]
     }));
   }
@@ -133,6 +165,20 @@ export class OrderFormComponent implements OnInit {
     }
   }
 
+  /** Called when the AI advisor emits suggested services to add */
+  onAiSuggestedServices(serviceTypes: ServiceType[]) {
+    serviceTypes.forEach(st => {
+      // Avoid duplicates
+      const alreadyAdded = this.items.controls.some(
+        ctrl => +ctrl.get('serviceTypeId')?.value === st.id
+      );
+      if (!alreadyAdded) {
+        this.addItem({ serviceTypeId: st.id, unitPrice: st.basePrice });
+      }
+    });
+    this.notificationService.info(`Added ${serviceTypes.length} AI-suggested service(s) to order.`);
+  }
+
   get runningTotal(): number {
     let total = 0;
     this.items.controls.forEach(control => {
@@ -150,7 +196,18 @@ export class OrderFormComponent implements OnInit {
     }
 
     this.isSubmitting = true;
-    const req = this.form.value;
+    const raw = this.form.value;
+    const req = {
+      vehicleId: +raw.vehicleId,
+      orderDate: raw.orderDate,
+      notes: raw.notes,
+      items: raw.items.map((item: any) => ({
+        serviceTypeId: +item.serviceTypeId,
+        quantity: +item.quantity,
+        unitPrice: +item.unitPrice,
+        notes: item.notes || null
+      }))
+    };
 
     if (this.isEditMode && this.orderId) {
       this.serviceOrderService.update(this.orderId, req).subscribe({
@@ -158,15 +215,15 @@ export class OrderFormComponent implements OnInit {
           this.notificationService.success('Order updated successfully');
           this.router.navigate(['/service-orders']);
         },
-        error: () => this.isSubmitting = false
+        error: () => { this.isSubmitting = false; }
       });
     } else {
       this.serviceOrderService.create(req).subscribe({
-        next: () => {
+        next: (order) => {
           this.notificationService.success('Order created successfully');
-          this.router.navigate(['/service-orders']);
+          this.router.navigate(['/service-orders', order.id]);
         },
-        error: () => this.isSubmitting = false
+        error: () => { this.isSubmitting = false; }
       });
     }
   }
@@ -175,5 +232,9 @@ export class OrderFormComponent implements OnInit {
     const control = this.form.get(controlName);
     return !!(control && control.invalid && (control.dirty || control.touched));
   }
-}
 
+  isItemInvalid(index: number, controlName: string): boolean {
+    const control = this.items.at(index)?.get(controlName);
+    return !!(control && control.invalid && (control.dirty || control.touched));
+  }
+}

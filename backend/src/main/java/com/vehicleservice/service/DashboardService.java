@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,15 +38,20 @@ public class DashboardService {
         
         long totalCustomers = customerRepository.count();
         long totalVehicles = vehicleRepository.count();
-        long todaysOrders = serviceOrderRepository.countByOrderDate(LocalDate.now());
+
+        // Use UTC date to match the serverTimezone=UTC JDBC setting
+        LocalDate today = LocalDate.now(ZoneId.of("UTC"));
+        long todaysOrders = serviceOrderRepository.countByOrderDate(today);
 
         Map<String, Long> ordersByStatus = new HashMap<>();
         for (OrderStatus status : OrderStatus.values()) {
             ordersByStatus.put(status.name(), serviceOrderRepository.countByStatus(status));
         }
 
-        LocalDate startOfMonth = LocalDate.now().withDayOfMonth(1);
-        BigDecimal monthlyRevenue = serviceOrderRepository.sumRevenueSince(startOfMonth);
+        // Revenue counts COMPLETED and DELIVERED orders (CANCELLED/PENDING/IN_PROGRESS excluded)
+        LocalDate startOfMonth = today.withDayOfMonth(1);
+        List<OrderStatus> revenueStatuses = Arrays.asList(OrderStatus.COMPLETED, OrderStatus.DELIVERED);
+        BigDecimal monthlyRevenue = serviceOrderRepository.sumRevenueSince(revenueStatuses, startOfMonth);
         
         List<ServiceOrder> recentOrderEntities = serviceOrderRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, 5)).getContent();
         List<ServiceOrderResponse> recentOrders = recentOrderEntities.stream()

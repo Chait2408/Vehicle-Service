@@ -1,15 +1,27 @@
 <div class="page-container">
   <app-page-header [title]="isEditMode ? 'Edit Order' : 'New Order'"></app-page-header>
 
+  <!-- Loading state -->
   <app-loading-spinner *ngIf="isLoading"></app-loading-spinner>
 
-  <form [formGroup]="form" (ngSubmit)="onSubmit()" *ngIf="!isLoading">
-    
+  <!-- Error state: shown when API fails to load data -->
+  <div *ngIf="!isLoading && loadError" class="card form-card">
+    <div class="card-body" style="text-align:center; padding: 40px 20px;">
+      <div style="font-size: 32px; margin-bottom: 16px;">⚠</div>
+      <div class="empty-message" style="color: var(--accent-red); margin-bottom: 20px;">
+        Failed to load form data. Is the backend running?
+      </div>
+      <button class="btn btn-primary" (click)="loadDropdownData()">↺ RETRY</button>
+    </div>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" *ngIf="!isLoading && !loadError">
+
     <!-- Order Details Card -->
     <div class="card form-card mb-24">
       <div class="card-header">Order Details</div>
       <div class="card-body">
-        
+
         <div class="form-group">
           <label class="form-label">Vehicle *</label>
           <select class="form-control" formControlName="vehicleId" [class.is-invalid]="isInvalid('vehicleId')">
@@ -19,6 +31,9 @@
             </option>
           </select>
           <div class="form-error" *ngIf="isInvalid('vehicleId')">Vehicle is required</div>
+          <div *ngIf="selectedVehicleOwner" class="customer-hint">
+            👤 Customer: <strong>{{ selectedVehicleOwner }}</strong>
+          </div>
         </div>
 
         <div class="form-group">
@@ -29,45 +44,66 @@
 
         <div class="form-group">
           <label class="form-label">Notes</label>
-          <textarea class="form-control" rows="2" formControlName="notes"></textarea>
+          <textarea class="form-control" rows="2" formControlName="notes" placeholder="Customer complaint or additional notes..."></textarea>
         </div>
 
       </div>
     </div>
 
-    <!-- Line Items Card -->
+    <!-- AI Service Advisor Panel (new orders only) -->
+    <app-ai-advisor
+      *ngIf="!isEditMode"
+      [vehicleId]="selectedVehicleId"
+      [availableServiceTypes]="serviceTypes"
+      (addSuggestedServices)="onAiSuggestedServices($event)">
+    </app-ai-advisor>
+
+    <!-- Service Items Card -->
     <div class="card form-card mb-24">
       <div class="card-header d-flex justify-between align-center">
         <span>Service Items</span>
         <button type="button" class="btn btn-secondary btn-sm" (click)="addItem()">+ ADD ITEM</button>
       </div>
       <div class="card-body">
-        
+
         <div formArrayName="items">
           <div *ngFor="let item of items.controls; let i=index" [formGroupName]="i" class="item-row">
-            
+
             <div class="item-fields">
               <div class="form-group">
                 <label class="form-label">Service Type *</label>
-                <select class="form-control" formControlName="serviceTypeId" (change)="onServiceTypeChange(i)">
+                <select class="form-control" formControlName="serviceTypeId"
+                        (change)="onServiceTypeChange(i)"
+                        [class.is-invalid]="isItemInvalid(i, 'serviceTypeId')">
                   <option value="">-- Select Service --</option>
-                  <option *ngFor="let type of serviceTypes" [value]="type.id">{{ type.name }}</option>
+                  <option *ngFor="let type of serviceTypes" [value]="type.id">
+                    {{ type.name }} — ₹{{ type.basePrice | number:'1.0-2' }}
+                  </option>
                 </select>
+                <div class="form-error" *ngIf="isItemInvalid(i, 'serviceTypeId')">Service type is required</div>
               </div>
 
               <div class="form-row">
                 <div class="form-group flex-1">
                   <label class="form-label">Qty *</label>
-                  <input type="number" class="form-control" formControlName="quantity">
+                  <input type="number" class="form-control" formControlName="quantity" min="1"
+                         [class.is-invalid]="isItemInvalid(i, 'quantity')">
                 </div>
                 <div class="form-group flex-1">
                   <label class="form-label">Unit Price (₹) *</label>
-                  <input type="number" class="form-control" formControlName="unitPrice">
+                  <input type="number" class="form-control" formControlName="unitPrice" min="0" step="0.01"
+                         [class.is-invalid]="isItemInvalid(i, 'unitPrice')">
+                </div>
+                <div class="form-group flex-1">
+                  <label class="form-label">Line Total</label>
+                  <div class="line-total">
+                    ₹{{ ((item.get('quantity')?.value || 0) * (item.get('unitPrice')?.value || 0)) | number:'1.0-2' }}
+                  </div>
                 </div>
               </div>
 
               <div class="form-group">
-                <label class="form-label">Notes</label>
+                <label class="form-label">Item Notes</label>
                 <input type="text" class="form-control" formControlName="notes" placeholder="Optional notes for this item">
               </div>
             </div>
@@ -75,7 +111,7 @@
             <div class="item-actions">
               <button *ngIf="items.length > 1" type="button" class="btn btn-ghost text-red" (click)="removeItem(i)">✕ REMOVE</button>
             </div>
-            
+
           </div>
         </div>
 
@@ -91,7 +127,7 @@
     <div class="form-actions">
       <a routerLink="/service-orders" class="btn btn-ghost">Cancel</a>
       <button type="submit" class="btn btn-primary" [disabled]="isSubmitting || form.invalid">
-        {{ isSubmitting ? 'SAVING...' : 'SAVE ORDER' }}
+        {{ isSubmitting ? 'SAVING...' : (isEditMode ? 'UPDATE ORDER' : 'CREATE ORDER') }}
       </button>
     </div>
 

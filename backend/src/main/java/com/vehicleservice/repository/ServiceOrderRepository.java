@@ -23,8 +23,8 @@ public interface ServiceOrderRepository extends JpaRepository<ServiceOrder, Long
     
     boolean existsByVehicleCustomerIdAndStatusIn(Long customerId, List<OrderStatus> statuses);
 
-    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM ServiceOrder o WHERE o.status = 'DELIVERED' AND o.orderDate >= :startOfMonth")
-    BigDecimal sumRevenueSince(@Param("startOfMonth") LocalDate startOfMonth);
+    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM ServiceOrder o WHERE o.status IN (:statuses) AND o.orderDate >= :startOfMonth")
+    BigDecimal sumRevenueSince(@Param("statuses") List<OrderStatus> statuses, @Param("startOfMonth") LocalDate startOfMonth);
 
     long countByOrderDate(LocalDate date);
 

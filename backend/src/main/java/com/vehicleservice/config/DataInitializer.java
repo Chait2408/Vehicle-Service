@@ -9,9 +9,9 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 @Slf4j
 @Component
@@ -45,15 +45,11 @@ public class DataInitializer implements CommandLineRunner {
         List<Vehicle> vehicles = new ArrayList<>();
         vehicles.add(new Vehicle(null, customers.get(0), "Maruti Suzuki", "Swift", 2019, "KA-01-AB-1234", "White", null, null, null));
         vehicles.add(new Vehicle(null, customers.get(0), "Hyundai", "i20", 2021, "KA-01-CD-5678", "Red", null, null, null));
-        
         vehicles.add(new Vehicle(null, customers.get(1), "Toyota", "Innova Crysta", 2020, "MH-02-EF-9012", "Silver", null, null, null));
         vehicles.add(new Vehicle(null, customers.get(1), "Honda", "City", 2018, "MH-02-GH-3456", "Black", null, null, null));
-        
         vehicles.add(new Vehicle(null, customers.get(2), "Tata", "Nexon", 2022, "DL-03-IJ-7890", "Blue", null, null, null));
         vehicles.add(new Vehicle(null, customers.get(2), "Mahindra", "Thar", 2023, "DL-03-KL-1234", "Black", null, null, null));
-        
         vehicles.add(new Vehicle(null, customers.get(3), "Kia", "Seltos", 2021, "TS-09-MN-5678", "White", null, null, null));
-        
         vehicles.add(new Vehicle(null, customers.get(4), "Volkswagen", "Polo", 2017, "GJ-01-PQ-9012", "Red", null, null, null));
         vehicles.add(new Vehicle(null, customers.get(4), "MG", "Hector", 2022, "GJ-01-RS-3456", "Silver", null, null, null));
         vehicles = vehicleRepository.saveAll(vehicles);
@@ -72,43 +68,60 @@ public class DataInitializer implements CommandLineRunner {
         serviceTypes.add(new ServiceType(null, "Full Vehicle Inspection", "Comprehensive bumper-to-bumper check", new BigDecimal("2500.00"), new BigDecimal("2.5"), true, null, null));
         serviceTypes = serviceTypeRepository.saveAll(serviceTypes);
 
-        // 4. Create Service Orders
+        // Use UTC date to match dashboard queries (serverTimezone=UTC in JDBC URL)
+        LocalDate today = LocalDate.now(ZoneId.of("UTC"));
+
+        // 4. Create Service Orders — deliberate mix of statuses and dates for dashboard testing
         List<ServiceOrder> orders = new ArrayList<>();
-        Random random = new Random();
-        
-        OrderStatus[] statuses = OrderStatus.values();
-        
-        for (int i = 0; i < 8; i++) {
-            Vehicle vehicle = vehicles.get(random.nextInt(vehicles.size()));
-            OrderStatus status = statuses[random.nextInt(statuses.length)];
-            LocalDate orderDate = LocalDate.now().minusDays(random.nextInt(30));
-            
-            ServiceOrder order = new ServiceOrder();
-            order.setVehicle(vehicle);
-            order.setStatus(status);
-            order.setOrderDate(orderDate);
-            order.setNotes("Sample notes for order " + (i + 1));
-            
-            List<ServiceItem> items = new ArrayList<>();
-            int numItems = random.nextInt(3) + 1;
-            
-            for (int j = 0; j < numItems; j++) {
-                ServiceType st = serviceTypes.get(random.nextInt(serviceTypes.size()));
-                ServiceItem item = new ServiceItem();
-                item.setServiceOrder(order);
-                item.setServiceType(st);
-                item.setQuantity(1);
-                item.setUnitPrice(st.getBasePrice());
-                item.setNotes("Sample item notes");
-                items.add(item);
-            }
-            
-            order.setItems(items);
-            order.recalculateTotal();
-            orders.add(order);
-        }
-        
+
+        // TODAY orders (will appear in "Today's Orders" counter)
+        orders.add(createOrder(vehicles.get(0), OrderStatus.PENDING, today,
+                "Engine making noise on startup", serviceTypes, List.of(0, 3)));
+        orders.add(createOrder(vehicles.get(2), OrderStatus.IN_PROGRESS, today,
+                "Regular maintenance schedule", serviceTypes, List.of(0, 2, 4)));
+
+        // COMPLETED this month — counts toward monthly revenue
+        orders.add(createOrder(vehicles.get(4), OrderStatus.COMPLETED, today.minusDays(3),
+                "Squeaking brakes", serviceTypes, List.of(1)));
+        orders.add(createOrder(vehicles.get(8), OrderStatus.COMPLETED, today.minusDays(2),
+                "Battery dying frequently", serviceTypes, List.of(6, 8)));
+
+        // DELIVERED this month — counts toward monthly revenue
+        orders.add(createOrder(vehicles.get(1), OrderStatus.DELIVERED, today.minusDays(7),
+                "Full checkup before road trip", serviceTypes, List.of(9, 5)));
+        orders.add(createOrder(vehicles.get(6), OrderStatus.DELIVERED, today.minusDays(10),
+                "AC not cooling", serviceTypes, List.of(3, 7)));
+
+        // Other historical orders
+        orders.add(createOrder(vehicles.get(3), OrderStatus.PENDING, today.minusDays(5),
+                "Wheel vibration at highway speeds", serviceTypes, List.of(5, 2)));
+        orders.add(createOrder(vehicles.get(7), OrderStatus.CANCELLED, today.minusDays(12),
+                "Customer rescheduled", serviceTypes, List.of(6)));
+
         serviceOrderRepository.saveAll(orders);
-        log.info("Sample data initialized successfully.");
+        log.info("Sample data initialized successfully. Created {} service orders.", orders.size());
+    }
+
+    private ServiceOrder createOrder(Vehicle vehicle, OrderStatus status, LocalDate date,
+                                     String notes, List<ServiceType> serviceTypes, List<Integer> itemIndices) {
+        ServiceOrder order = new ServiceOrder();
+        order.setVehicle(vehicle);
+        order.setStatus(status);
+        order.setOrderDate(date);
+        order.setNotes(notes);
+
+        List<ServiceItem> items = new ArrayList<>();
+        for (int idx : itemIndices) {
+            ServiceType st = serviceTypes.get(idx);
+            ServiceItem item = new ServiceItem();
+            item.setServiceOrder(order);
+            item.setServiceType(st);
+            item.setQuantity(1);
+            item.setUnitPrice(st.getBasePrice());
+            items.add(item);
+        }
+        order.setItems(items);
+        order.recalculateTotal();
+        return order;
     }
 }

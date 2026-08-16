@@ -1,0 +1,85 @@
+<div class="ai-panel">
+  <div class="ai-panel-header">
+    <span class="ai-icon">🤖</span>
+    <span class="ai-title">AI SERVICE ADVISOR</span>
+    <span class="ai-badge">BETA</span>
+  </div>
+  <div class="ai-panel-desc">
+    Describe the customer's complaint and let AI analyze the vehicle's service history to suggest relevant checks.
+  </div>
+
+  <!-- Input form -->
+  <form [formGroup]="advisorForm" (ngSubmit)="analyze()" class="ai-form">
+    <div class="form-group">
+      <label class="form-label">Customer Complaint / Symptom</label>
+      <textarea
+        class="form-control"
+        rows="3"
+        formControlName="complaint"
+        placeholder="e.g. Brakes are making a squeaking noise when stopping..."
+        [class.is-invalid]="advisorForm.get('complaint')?.invalid && advisorForm.get('complaint')?.touched">
+      </textarea>
+      <span class="form-error" *ngIf="!vehicleId">⚠ Select a vehicle first</span>
+    </div>
+
+    <div class="ai-actions">
+      <button type="submit" class="btn btn-info btn-sm"
+              [disabled]="isAnalyzing || !vehicleId || advisorForm.invalid">
+        <span *ngIf="!isAnalyzing">⚡ ANALYZE WITH AI</span>
+        <span *ngIf="isAnalyzing" class="analyzing-text">ANALYZING...</span>
+      </button>
+      <button *ngIf="response || error" type="button" class="btn btn-ghost btn-sm" (click)="reset()">✕ CLEAR</button>
+    </div>
+  </form>
+
+  <!-- Error state -->
+  <div class="ai-error" *ngIf="error">
+    <span>⚠</span> {{ error }}
+  </div>
+
+  <!-- AI Response -->
+  <div class="ai-response" *ngIf="response">
+
+    <!-- Unavailable state -->
+    <div class="ai-unavailable" *ngIf="!response.aiAvailable">
+      <div class="unavailable-icon">⚠</div>
+      <div class="unavailable-msg">{{ response.rawAdvice }}</div>
+    </div>
+
+    <!-- Success state -->
+    <ng-container *ngIf="response.aiAvailable">
+      <div class="ai-response-header">
+        <span class="ai-label">Analysis for: {{ response.vehicleSummary }}</span>
+      </div>
+
+      <div class="advice-block">
+        <pre class="advice-text">{{ response.rawAdvice }}</pre>
+      </div>
+
+      <!-- Matched services from our catalogue -->
+      <div class="matched-services" *ngIf="suggestedMatches.length > 0">
+        <div class="matched-header">Suggested Services Found in Catalogue:</div>
+        <div class="service-checkboxes">
+          <label *ngFor="let st of suggestedMatches" class="service-check-item">
+            <input type="checkbox"
+                   [checked]="checkedServices.has(st.id)"
+                   (change)="toggleService(st.id)">
+            <span class="service-check-name">{{ st.name }}</span>
+            <span class="service-check-price">₹{{ st.basePrice | number:'1.0-2' }}</span>
+          </label>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-sm mt-12"
+                [disabled]="!hasCheckedServices"
+                (click)="addSelectedServices()">
+          + ADD SELECTED TO ORDER
+        </button>
+      </div>
+
+      <div class="ai-disclaimer">
+        ℹ This is an AI-assisted recommendation. A certified mechanic should perform the actual inspection.
+      </div>
+    </ng-container>
+
+  </div>
+</div>
